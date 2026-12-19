@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "h=\"$HOME/.claude/geheugen/sessie-start.sh\"; [ -f \"$h\" ] && bash \"$h\" || true", "timeout": 15 } ] }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "h=\"$HOME/.claude/geheugen/stop-controle.sh\"; [ -f \"$h\" ] && bash \"$h\" || true", "timeout": 20 } ] }
+    ]
+  }
+}

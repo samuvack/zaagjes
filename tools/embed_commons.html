@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><body>
+<script src="../app/lib/tf.min.js"></script><script src="../app/embedder.js"></script>
+<script>
+(async()=>{
+  const meta=await (await fetch('../data/commons/meta.json')).json();
+  const keep=await (await fetch('../data/commons/keep.json')).json();
+  await ShellEmbedder.load('../app/');
+  const rows=[];
+  for(const m of meta){
+    if(!keep[m.file]) continue;
+    const im=new Image(); im.src='../data/commons/'+m.file; await im.decode();
+    const [cx,cy,side]=keep[m.file];
+    const cs=[]; for(let r=0;r<4;r++) for(const f of [0,1]) cs.push(ShellEmbedder.cropTo224(im,cx*im.width,cy*im.height,side*Math.max(im.width,im.height),r,f));
+    ShellEmbedder.embed(cs).forEach((v,k)=>rows.push({name:m.file,lab:keep[m.file][3],aug:k,v:Array.from(v).map(x=>+x.toFixed(4))}));
+  }
+  window.RESULT=rows; document.title='done';
+})().catch(e=>{console.log('ERR '+e.stack); document.title='done'});
+</script>

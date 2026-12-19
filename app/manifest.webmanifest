@@ -1,0 +1,3 @@
+{ "name": "Zaagjeszoeker", "short_name": "Zaagjes", "start_url": "./", "display": "fullscreen",
+  "background_color": "#0b2a3a", "theme_color": "#0b2a3a",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }

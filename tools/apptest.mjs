@@ -1,0 +1,21 @@
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const pw = require('playwright');
+const [,, url, out] = process.argv;
+const b = await pw.chromium.launch({ channel: 'chrome', args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-video-capture=' + process.cwd() + '/data/fake_cam.y4m'] });
+const p = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+p.on('console', m => console.log('console:', m.text()));
+p.on('pageerror', e => console.log('pageerror:', e.message));
+await p.goto(url);
+await p.screenshot({ path: out.replace('.png', '_start.png') });
+await p.click('#startKnop');
+await p.waitForTimeout(9000);
+console.log('status', await p.textContent('#status'), 'teller', await p.textContent('#teller'));
+await p.screenshot({ path: out });
+await p.click('#pauze');
+// tik op eerste groene track
+const pos = await p.evaluate(() => null);
+await p.mouse.click(195, 420);
+await p.waitForTimeout(500);
+await p.screenshot({ path: out.replace('.png', '_sheet.png') });
+await b.close();
