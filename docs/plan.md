@@ -14,4 +14,4 @@ PLAN_TOT
 - Snelheid meten op de gsm; eventueel naar MobileNet v2 0.5 als het te traag is.
 
 ## Open vragen
-- Zie "Te bevestigen" in de beslissingen.
+- Geen.

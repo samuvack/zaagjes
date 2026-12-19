@@ -1,5 +1,5 @@
 // Offline cache: na één keer openen werkt de app ook zonder bereik op het strand.
-const CACHE = 'zaagjes-v2';
+const CACHE = 'zaagjes-v3';
 const FILES = ['./', 'index.html', 'app.js', 'detector.js', 'embedder.js', 'classifier.js', 'lib/tf.min.js',
   'models/seeds.json', 'models/mnv2/model.json', 'models/mnv2/group1-shard1of3.bin', 'models/mnv2/group1-shard2of3.bin',
   'models/mnv2/group1-shard3of3.bin', 'manifest.webmanifest', 'icon.png'];
