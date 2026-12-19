@@ -3,7 +3,12 @@
   const $ = id => document.getElementById(id);
   const video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
   const small = document.createElement('canvas'), sctx = small.getContext('2d', { willReadFrequently: true });
-  const SMALL = 480, MAX_KANDIDATEN = 12;
+  const SMALL = 480, MAX_KANDIDATEN = 10, MIN_INTERVAL = 110; // ms tussen analyses: houdt de knoppen vlot
+  const pool = Array.from({ length: MAX_KANDIDATEN }, () => { const c = document.createElement('canvas'); c.width = c.height = 224; return c; });
+  const tikCanvas = document.createElement('canvas');
+  addEventListener('error', e => toonFout(e.message));
+  addEventListener('unhandledrejection', e => toonFout(e.reason && e.reason.message || String(e.reason)));
+  function toonFout(m) { const st = document.getElementById('status'); if (st) st.textContent = 'fout: ' + m; }
   const instel = Object.assign({ drempel: 0.6, toonAlle: false, tril: true },
     JSON.parse(localStorage.getItem('zaagjes.instel') || '{}'));
   const bewaarInstel = () => localStorage.setItem('zaagjes.instel', JSON.stringify(instel));
@@ -33,7 +38,7 @@
       $('start').style.display = 'none';
       $('status').textContent = 'model laden…';
       await modelsKlaar;
-      running = true; loop();
+      running = true; loop(); analyseLus();
     } catch (e) {
       $('fout').textContent = e.name === 'NotAllowedError'
         ? 'Geen toegang tot de camera. Sta de camera toe in je browserinstellingen en probeer opnieuw.'
@@ -56,26 +61,36 @@
   }
   addEventListener('resize', resizeOverlay); resizeOverlay();
 
-  // ---------- hoofdlus ----------
-  async function loop() {
+  // ---------- lussen: tekenen (elk schermbeeld, licht) en analyseren (apart, met pauzes) ----------
+  function loop() {
     if (!running) return;
-    if (!paused && video.readyState >= 2) {
-      try { verwerk(); } catch (e) { console.error(e); }
-      const t = performance.now(); fps = 0.8 * fps + 0.2 * (1000 / (t - lastT)); lastT = t;
-      $('status').textContent = `${fps.toFixed(1)} beelden/s`;
-    }
     teken();
     requestAnimationFrame(loop);
   }
+  const slaap = ms => new Promise(r => setTimeout(r, ms));
+  const menuOpen = () => $('menu').classList.contains('open') || document.hidden;
+  async function analyseLus() {
+    while (running) {
+      const t0 = performance.now();
+      if (!paused && !menuOpen() && video.readyState >= 2) {
+        try { await verwerk(); } catch (e) { toonFout(e.message); }
+        const t = performance.now(); fps = 0.8 * fps + 0.2 * (1000 / (t - lastT)); lastT = t;
+        $('status').textContent = `${fps.toFixed(1)} analyses/s`;
+      }
+      await slaap(Math.max(15, MIN_INTERVAL - (performance.now() - t0)));
+    }
+  }
 
-  function verwerk() {
+  async function verwerk() {
     const vw = video.videoWidth, vh = video.videoHeight, k = SMALL / Math.max(vw, vh);
-    small.width = Math.round(vw * k); small.height = Math.round(vh * k);
+    const sw = Math.round(vw * k), sh = Math.round(vh * k);
+    if (small.width !== sw || small.height !== sh) { small.width = sw; small.height = sh; }
     sctx.drawImage(video, 0, 0, small.width, small.height);
     const det = ShellDetector.detect(sctx.getImageData(0, 0, small.width, small.height), { maxBoxes: MAX_KANDIDATEN });
     // naar videopixels
     const boxes = det.map(d => ({ cx: (d.x + d.w / 2) / k, cy: (d.y + d.h / 2) / k, w: d.w / k, h: d.h / k }));
-    const vecs = boxes.length ? ShellEmbedder.embed(boxes.map(b => ShellEmbedder.cropTo224(video, b.cx, b.cy, 1.3 * Math.max(b.w, b.h)))) : [];
+    const vecs = boxes.length ? await ShellEmbedder.embedAsync(boxes.map((b, i) => ShellEmbedder.cropTo224(video, b.cx, b.cy, 1.3 * Math.max(b.w, b.h), 0, 0, pool[i]))) : [];
+    if (paused) return; // tijdens het rekenen gepauzeerd: bevroren kaders niet overschrijven
     boxes.forEach((b, i) => { b.v = vecs[i]; b.p = ShellClassifier.prob(vecs[i]); });
     volg(boxes);
   }
@@ -155,7 +170,7 @@
     if (!best) { // niets gevonden: uitsnede rond de tik zelf, zodat ook gemiste schelpen geleerd kunnen worden
       const side = 0.12 * Math.min(video.videoWidth, video.videoHeight);
       best = { cx: vx, cy: vy, w: side / 1.3, h: side / 1.3, miss: 0, hits: 0, handmatig: true };
-      best.v = ShellEmbedder.embed([ShellEmbedder.cropTo224(video, vx, vy, side)])[0];
+      best.v = ShellEmbedder.embed([ShellEmbedder.cropTo224(video, vx, vy, side, 0, 0, tikCanvas)])[0];
       best.p = ShellClassifier.prob(best.v);
     }
     openSheet(best);
@@ -163,7 +178,7 @@
 
   function openSheet(t) {
     gekozen = t;
-    const c = ShellEmbedder.cropTo224(video, t.cx, t.cy, 1.3 * Math.max(t.w, t.h));
+    const c = ShellEmbedder.cropTo224(video, t.cx, t.cy, 1.3 * Math.max(t.w, t.h), 0, 0, tikCanvas);
     $('crop').getContext('2d').drawImage(c, 0, 0);
     $('sheetInfo').textContent = t.handmatig
       ? 'Hier zag de app geen schelp. Tik op ✓ als hier een zaagje ligt.'
