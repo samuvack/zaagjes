@@ -24,21 +24,35 @@
   }
 
   function detect(img, opts) {
-    const o = Object.assign({ diff: 52, strong: 72, minStrongFrac: 0.2, minAreaFrac: 0.0002, maxAreaFrac: 0.03, maxBoxes: 30 }, opts || {});
+    const o = Object.assign({ diff: 52, strong: 72, minStrongFrac: 0.2, minAreaFrac: 0.0002, maxAreaFrac: 0.12, maxBoxes: 30 }, opts || {});
     const w = img.width, h = img.height, d = img.data, n = w * h;
-    const L = new Float32Array(n), S = new Float32Array(n);
+    // helderheid en twee kleurassen (rood-groen, geel-blauw)
+    const L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n), S = new Float32Array(n);
     for (let i = 0, p = 0; i < n; i++, p += 4) {
       const r = d[p], g = d[p + 1], b = d[p + 2];
       L[i] = 0.299 * r + 0.587 * g + 0.114 * b;
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      S[i] = mx - mn;
+      A[i] = r - g; B[i] = 0.5 * (r + g) - b;
+      S[i] = Math.max(r, g, b) - Math.min(r, g, b);
     }
-    const bg = boxBlur(L, w, h, Math.round(Math.max(w, h) / 14));
-    const m = new Uint8Array(n);
+    // ruime achtergrond: ook schelpen die groot in beeld liggen steken af
+    const rad = Math.round(Math.max(w, h) / 7);
+    const bg = boxBlur(L, w, h, rad), bgA = boxBlur(A, w, h, rad), bgB = boxBlur(B, w, h, rad);
+    // score: lichter dan de achtergrond telt volledig, kleurverschil (bv. oranje op grijs) half
+    const sc = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const dd = L[i] - bg[i];
-      m[i] = dd > o.strong ? 2 : (dd > o.diff && L[i] > bg[i] * 1.2 ? 1 : 0);
+      const dl = L[i] - bg[i], dc = Math.hypot(A[i] - bgA[i], B[i] - bgB[i]);
+      sc[i] = Math.max(0, dl) + 0.5 * dc;
     }
+    // drempels aanpassen aan de ruis van de ondergrond (zand is korrelig, een tafel glad)
+    const smp = []; for (let i = 0; i < n; i += 7) smp.push(sc[i]);
+    smp.sort((a, b) => a - b);
+    const med = smp[smp.length >> 1], q75 = smp[Math.floor(smp.length * 0.75)];
+    const noise = Math.max(4, (q75 - med) * 1.5);
+    const strong = Math.min(o.strong, Math.max(34, med + 6 * noise));
+    const low = Math.min(o.diff, Math.max(24, med + 4 * noise));
+    const m = new Uint8Array(n);
+    for (let i = 0; i < n; i++) m[i] = sc[i] > strong ? 2 : (sc[i] > low ? 1 : 0);
+    o._drempels = { med, noise, strong, low };
     // sluiten: dilatie dan erosie (3x3) om schelpen met zand erop te verbinden
     const dil = new Uint8Array(n), ero = new Uint8Array(n);
     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
@@ -60,7 +74,7 @@
       while (sp) {
         const i = stack[--sp], x = i % w, y = (i / w) | 0;
         area++; sx += x; sy += y; sxx += x * x; syy += y * y; sxy += x * y;
-        sumS += S[i]; sumD += L[i] - bg[i]; if (m[i] === 2) strongN++;
+        sumS += S[i]; sumD += sc[i]; if (m[i] === 2) strongN++;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
         const nb = [i - 1, i + 1, i - w, i + w, i - w - 1, i - w + 1, i + w - 1, i + w + 1];
         for (const j of nb) if (j >= 0 && j < n && ero[j] && !lab[j] && Math.abs((j % w) - x) <= 1) { lab[j] = next; stack[sp++] = j; }

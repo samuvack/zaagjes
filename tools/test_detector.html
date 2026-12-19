@@ -1,16 +1,18 @@
 <!doctype html><meta charset=utf-8><body style="margin:0;background:#222">
-<div id=g style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px"></div>
+<div id=g style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px"></div>
 <script src="../app/detector.js"></script>
 <script>
 const out=[];
 (async()=>{
-for(let i=0;i<16;i++){
-  const im=new Image(); im.src=`../data/upright/${String(i).padStart(2,'0')}.jpg`; await im.decode();
+const extra=(new URLSearchParams(location.search).get('extra')||'').split(',').filter(Boolean);
+const srcs=[...Array(16).keys()].map(i=>`../data/upright/${String(i).padStart(2,'0')}.jpg`).concat(extra.map(e=>'../data/extra/'+e));
+for(const [i,src] of srcs.entries()){
+  const im=new Image(); im.src=src; await im.decode();
   const sc=480/Math.max(im.width,im.height); const w=Math.round(im.width*sc), h=Math.round(im.height*sc);
   const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); x.drawImage(im,0,0,w,h);
   const t0=performance.now(); const boxes=ShellDetector.detect(x.getImageData(0,0,w,h)); const ms=performance.now()-t0;
   x.lineWidth=2; x.font='11px sans-serif';
-  boxes.forEach((b,k)=>{x.strokeStyle='#0f0'; x.strokeRect(b.x-2,b.y-2,b.w+4,b.h+4); x.fillStyle='#ff0'; x.fillText(k+':'+b.elong.toFixed(1),b.x,b.y-3)});
+  boxes.forEach((b,k)=>{x.strokeStyle='#f0f'; x.strokeRect(b.x-2,b.y-2,b.w+4,b.h+4)});
   x.fillStyle='#fff'; x.fillText(`#${i} n=${boxes.length} ${ms.toFixed(0)}ms`,4,12);
   c.style.width='100%'; document.getElementById('g').appendChild(c);
   out.push({i,n:boxes.length});

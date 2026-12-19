@@ -1,5 +1,6 @@
 // Zaagjeszoeker: camera -> kandidaten (detector.js) -> MobileNet-kenmerken -> lineaire kop -> kaders.
 (() => {
+  const VERSIE = 'v5';
   const $ = id => document.getElementById(id);
   const video = $('video'), overlay = $('overlay'), ctx = overlay.getContext('2d');
   const small = document.createElement('canvas'), sctx = small.getContext('2d', { willReadFrequently: true });
@@ -75,7 +76,7 @@
       if (!paused && !menuOpen() && video.readyState >= 2) {
         try { await verwerk(); } catch (e) { toonFout(e.message); }
         const t = performance.now(); fps = 0.8 * fps + 0.2 * (1000 / (t - lastT)); lastT = t;
-        $('status').textContent = `${fps.toFixed(1)} analyses/s`;
+        $('status').textContent = `${VERSIE} · ${fps.toFixed(1)} analyses/s`;
       }
       await slaap(Math.max(15, MIN_INTERVAL - (performance.now() - t0)));
     }

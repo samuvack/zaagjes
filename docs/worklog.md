@@ -1,5 +1,11 @@
 # Worklog
 
+## 19-12-2026: detectie op andere ondergrond (v5)
+- Wat: de detector gebruikt nu ook kleur, een ruimer achtergrondvenster en drempels die zich aanpassen; 2 tafelschelpen als voorbeeld; versie zichtbaar in de statusregel; de SW haalt bestanden zonder HTTP-cache.
+- Waarom: op Samuels tafeltest werd van 3 zaagjes er maar 1 half gevonden (en zijn gsm draaide nog de oude versie).
+- Stand: op de tafelfoto 2 van 3 volledig gevonden (de derde staat onder een kader in de screenshot); zand onveranderd goed.
+- Open: bevestiging op de gsm.
+
 ## 19-12-2026: app blokkeerde op iPhone
 - Wat: aparte, asynchrone analyselus, een pool van canvassen, de analyse pauzeert als het menu open is, fouten in de statusregel; cache v4.
 - Waarom: Samuels iPhone reageerde niet meer op knoppen.
